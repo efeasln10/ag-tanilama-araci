@@ -12,6 +12,16 @@ fi
 # shellcheck source=config/ayarlar.conf
 source "$AYAR_DOSYASI"
 
+CEKIRDEK_DOSYASI="$BETIK_DIZINI/lib/cekirdek.sh"
+
+if [[ ! -f "$CEKIRDEK_DOSYASI" ]]; then
+	echo "Hata: Cekirdek kutuphane dosyasi bulunamadi ($CEKIRDEK_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/cekirdek.sh
+source "$CEKIRDEK_DOSYASI"
+
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
 		echo " ./ag_tanilama_araci.sh --cli    : Komut Satirinda Calistirilir"
@@ -22,6 +32,10 @@ yardim_mesaji(){
 
 case "$1" in
 	    --cli)
+		log_bilgi "Uygulama CLI kipinde baslatildi."
+		if ! bagimlilik_kontrolu; then
+			exit 1
+		fi
 		echo "CLI secildi. (Hedef sayisi: ${#hedefler[@]}, Zaman asimi: ${zaman_asimi} saniye)"
 		;;
 	        --tui)

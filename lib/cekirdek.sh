@@ -22,7 +22,7 @@ log_hata() {
 	mkdir -p "$(dirname "$betik_dizini/$hata_dosyasi")" "$(dirname "$betik_dizini/$log_dosyasi")"
 
 	echo "[$zaman] Hata: $mesaj" >&2
-	echo "[$zaman] Hata: $mesaj" >> "$betik_dizini/$hata_dosyasi"
+	echo "[$zaman] Hata: $mesaj" 2>> "$betik_dizini/$hata_dosyasi" >&2
 	echo "[$zaman] Hata: $mesaj" >> "$betik_dizini/$log_dosyasi"
 }
 
