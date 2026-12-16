@@ -1,0 +1,9 @@
+# Odev ve planlama dosyalari
+2026-2027-guz-linux-proje-1.pdf
+Linux Ağ Tanılama Projesi Yol Haritası.txt
+
+# Calisma zamaninda uretilen log ve raporlar
+logs/*
+!logs/.gitkeep
+reports/*
+!reports/.gitkeep
