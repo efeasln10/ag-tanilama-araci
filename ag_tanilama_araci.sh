@@ -12,6 +12,7 @@ fi
 # shellcheck source=config/ayarlar.conf
 source "$AYAR_DOSYASI"
 
+
 CEKIRDEK_DOSYASI="$BETIK_DIZINI/lib/cekirdek.sh"
 
 if [[ ! -f "$CEKIRDEK_DOSYASI" ]]; then
@@ -21,6 +22,17 @@ fi
 
 # shellcheck source=lib/cekirdek.sh
 source "$CEKIRDEK_DOSYASI"
+
+AG_ISLEMLERI_DOSYASI="$BETIK_DIZINI/lib/ag_islemleri.sh"
+
+if [[ ! -f "$AG_ISLEMLERI_DOSYASI" ]]; then
+	echo "Hata: Ag islemleri dosyasi bulunamadi ($AG_ISLEMLERI_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/ag_islemleri.sh
+source "$AG_ISLEMLERI_DOSYASI"
+
 
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
@@ -36,7 +48,15 @@ case "$1" in
 		if ! bagimlilik_kontrolu; then
 			exit 1
 		fi
+
 		echo "CLI secildi. (Hedef sayisi: ${#hedefler[@]}, Zaman asimi: ${zaman_asimi} saniye)"
+		
+		if ! yerel_ag_bilgisi; then
+			log_hata "Yerel ag bilgisi bulunamadi"
+			exit 1
+		fi
+		
+		log_bilgi "CLI islemleri tamamlandi."
 		;;
 	        --tui)
 		echo "TUI secildi."
