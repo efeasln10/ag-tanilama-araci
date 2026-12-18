@@ -55,6 +55,11 @@ case "$1" in
 			log_hata "Yerel ag bilgisi bulunamadi"
 			exit 1
 		fi
+
+		if ! sunucu_kontrolleri; then
+			log_hata "Sunucu kontrolleri tamamlanamadi"
+			exit 1
+		fi
 		
 		log_bilgi "CLI islemleri tamamlandi."
 		;;

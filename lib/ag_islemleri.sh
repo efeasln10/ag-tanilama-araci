@@ -38,3 +38,122 @@ log_bilgi "Yerel ag bilgileri okundu."
 
 return 0
 }
+
+ping_kontrolu() {
+	local hedef="$1"
+	local sure="${zaman_asimi:-2}"
+
+	if [[ -z "$hedef" ]]; then
+		log_hata "Ping kontrolu icin hedef belirtilmedi."
+		return 1
+	fi
+
+	if ping -c 1 -W "$sure" "$hedef" >/dev/null 2>&1; then
+		return 0
+	fi
+
+	return 1
+}
+
+dns_kontrolu() {
+	local hedef="$1"
+	local sure="${zaman_asimi:-2}"
+	local sonuc
+
+	if [[ -z "$hedef" ]]; then
+		log_hata "DNS kontrolu icin hedef belirtilmedi."
+		return 1
+	fi
+
+	# Hedef zaten IPv4 adresi ise DNS cozumlemesini atla (cikis kodu 2: atlandi)
+	if [[ "$hedef" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+		echo "ATLANDI (Zaten IP adresi)"
+		return 2
+	fi
+
+	sonuc="$(dig +short +time="$sure" +tries=1 A "$hedef" 2>/dev/null | grep -E '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+
+	if [[ -n "$sonuc" ]]; then
+		echo "$sonuc"
+		return 0
+	fi
+
+	return 1
+}
+
+port_kontrolu() {
+	local hedef="$1"
+	local port="$2"
+	local sure="${zaman_asimi:-2}"
+
+	if [[ -z "$hedef" || -z "$port" ]]; then
+		log_hata "Port kontrolu icin hedef ve port belirtilmelidir."
+		return 1
+	fi
+
+	if nc -z -w "$sure" "$hedef" "$port" >/dev/null 2>&1; then
+		return 0
+	fi
+
+	return 1
+}
+
+# shellcheck disable=SC2154
+sunucu_kontrolleri() {
+	local hedef
+	local port
+	local dns_sonucu
+	local dns_durum
+	local port_sonuclari
+
+	if [[ ${#hedefler[@]} -eq 0 ]]; then
+		log_hata "Kontrol edilecek hedef listesi bos."
+		return 1
+	fi
+
+	log_bilgi "Sunucu erisilebilirlik, DNS ve port kontrolleri baslatiliyor.."
+	echo ""
+	echo "--- Sunucu Kontrolleri ---"
+
+	for hedef in "${hedefler[@]}"; do
+		echo "Hedef: $hedef"
+
+		if ping_kontrolu "$hedef"; then
+			echo "  Ping : BASARILI"
+			log_bilgi "Ping basarili: $hedef"
+		else
+			echo "  Ping : BASARISIZ"
+			log_bilgi "Ping basarisiz: $hedef"
+		fi
+
+		dns_sonucu="$(dns_kontrolu "$hedef")"
+		dns_durum=$?
+
+		if [[ $dns_durum -eq 0 ]]; then
+			echo "  DNS  : BASARILI ($dns_sonucu)"
+			log_bilgi "DNS cozumleme basarili: $hedef -> $dns_sonucu"
+		elif [[ $dns_durum -eq 2 ]]; then
+			echo "  DNS  : $dns_sonucu"
+			log_bilgi "DNS kontrolu atlandi (IP adresi): $hedef"
+		else
+			echo "  DNS  : BASARISIZ"
+			log_bilgi "DNS cozumleme basarisiz: $hedef"
+		fi
+
+		port_sonuclari=""
+		for port in "${portlar[@]}"; do
+			if port_kontrolu "$hedef" "$port"; then
+				port_sonuclari+="${port}:ACIK "
+				log_bilgi "Port acik: $hedef:$port"
+			else
+				port_sonuclari+="${port}:KAPALI "
+				log_bilgi "Port kapali: $hedef:$port"
+			fi
+		done
+
+		echo "  Port : ${port_sonuclari:-Kontrol edilecek port yok}"
+	done
+
+	log_bilgi "Sunucu kontrolleri tamamlandi."
+	return 0
+}
