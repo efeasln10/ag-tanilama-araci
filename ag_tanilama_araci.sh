@@ -60,6 +60,11 @@ case "$1" in
 			log_hata "Sunucu kontrolleri tamamlanamadi"
 			exit 1
 		fi
+
+		if ! dinlenen_portlar; then
+			log_hata "Dinlenen portlar listelenemedi"
+			exit 1
+		fi
 		
 		log_bilgi "CLI islemleri tamamlandi."
 		;;

@@ -157,3 +157,49 @@ sunucu_kontrolleri() {
 	log_bilgi "Sunucu kontrolleri tamamlandi."
 	return 0
 }
+
+dinlenen_portlar() {
+	local port_listesi
+
+	log_bilgi "Dinlenen portlar ve kullanan programlar listeleniyor.."
+	echo ""
+	echo "--- Dinlenen Portlar ---"
+
+	if [[ $EUID -ne 0 ]]; then
+		echo "Uyari: Root yetkisi olmadan calistirildi; bazi sistem servislerinin program adlari gorunmeyebilir."
+		log_bilgi "Uyari: dinlenen_portlar root yetkisi olmadan calistirildi."
+	fi
+
+	if ! port_listesi="$(ss -tulnpH 2>/dev/null | awk '
+		{
+			proto = toupper($1)
+			adres = $5
+			prog = "Bilinmiyor (yetki gerekli)"
+			if ($7 ~ /users:/) {
+				isim = $7
+				pid = $7
+				sub(/.*\(\("/, "", isim)
+				sub(/".*/, "", isim)
+				sub(/.*pid=/, "", pid)
+				sub(/,.*/, "", pid)
+				if (isim != "") {
+					prog = isim " (PID: " pid ")"
+				}
+			}
+			printf "  %-5s %-34s %s\n", proto, adres, prog
+		}
+	' | sort -u)"; then
+		log_hata "Dinlenen portlar okunamadi."
+		return 1
+	fi
+
+	if [[ -z "$port_listesi" ]]; then
+		echo "  Dinlenen port bulunamadi."
+	else
+		printf "  %-5s %-34s %s\n" "PROTO" "YEREL ADRES:PORT" "PROGRAM"
+		echo "$port_listesi"
+	fi
+
+	log_bilgi "Dinlenen portlar listelendi."
+	return 0
+}
