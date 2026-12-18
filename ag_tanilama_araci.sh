@@ -33,10 +33,21 @@ fi
 # shellcheck source=lib/ag_islemleri.sh
 source "$AG_ISLEMLERI_DOSYASI"
 
+RAPOR_MODULU_DOSYASI="$BETIK_DIZINI/lib/rapor.sh"
+
+if [[ ! -f "$RAPOR_MODULU_DOSYASI" ]]; then
+	echo "Hata: Rapor kutuphane dosyasi bulunamadi ($RAPOR_MODULU_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/rapor.sh
+source "$RAPOR_MODULU_DOSYASI"
+
 
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
 		echo " ./ag_tanilama_araci.sh --cli    : Komut Satirinda Calistirilir"
+		echo " ./ag_tanilama_araci.sh --rapor  : Kontrolleri yapar ve ozet raporu dosyaya kaydeder"
 		echo " ./ag_tanilama_araci.sh --tui    : Terminal Arayuzu (whiptail) ile acar"
 		echo " ./ag_tanilama_araci.sh --gui    : Grafik Arayuz (Zenity/YAD) ile acar"
 		echo " ./ag_tanilama_araci.sh --yardim : Hangi komutun ne ise yaradigini anlatan bu mesaji gosterir"
@@ -67,6 +78,22 @@ case "$1" in
 		fi
 		
 		log_bilgi "CLI islemleri tamamlandi."
+		;;
+	    --rapor)
+		log_bilgi "Uygulama RAPOR kipinde baslatildi."
+		if ! bagimlilik_kontrolu; then
+			exit 1
+		fi
+
+		if ! rapor_dosyasi="$(rapor_olustur)"; then
+			log_hata "Rapor olusturulamadi."
+			exit 1
+		fi
+
+		echo "Rapor olusturuldu: $rapor_dosyasi"
+		echo ""
+		head -n 16 "$rapor_dosyasi"
+		log_bilgi "RAPOR kipi tamamlandi."
 		;;
 	        --tui)
 		echo "TUI secildi."
