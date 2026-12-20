@@ -63,6 +63,16 @@ fi
 # shellcheck source=lib/tui.sh
 source "$TUI_MODULU_DOSYASI"
 
+GUI_MODULU_DOSYASI="$BETIK_DIZINI/lib/gui.sh"
+
+if [[ ! -f "$GUI_MODULU_DOSYASI" ]]; then
+	echo "Hata: GUI kutuphane dosyasi bulunamadi ($GUI_MODULU_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/gui.sh
+source "$GUI_MODULU_DOSYASI"
+
 
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
@@ -136,9 +146,11 @@ case "$1" in
 			exit 1
 		fi
 		;;
-	        --gui)
-	    	echo "GUI secildi"
-	    	;;
+	    --gui)
+		if ! gui_baslat; then
+			exit 1
+		fi
+		;;
 	        --yardim|-h)
 	    	yardim_mesaji
 	    	exit 0
