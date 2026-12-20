@@ -43,14 +43,37 @@ fi
 # shellcheck source=lib/rapor.sh
 source "$RAPOR_MODULU_DOSYASI"
 
+CRON_MODULU_DOSYASI="$BETIK_DIZINI/lib/cron.sh"
+
+if [[ ! -f "$CRON_MODULU_DOSYASI" ]]; then
+	echo "Hata: Cron kutuphane dosyasi bulunamadi ($CRON_MODULU_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/cron.sh
+source "$CRON_MODULU_DOSYASI"
+
+TUI_MODULU_DOSYASI="$BETIK_DIZINI/lib/tui.sh"
+
+if [[ ! -f "$TUI_MODULU_DOSYASI" ]]; then
+	echo "Hata: TUI kutuphane dosyasi bulunamadi ($TUI_MODULU_DOSYASI)" >&2
+	exit 1
+fi
+
+# shellcheck source=lib/tui.sh
+source "$TUI_MODULU_DOSYASI"
+
 
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
-		echo " ./ag_tanilama_araci.sh --cli    : Komut Satirinda Calistirilir"
-		echo " ./ag_tanilama_araci.sh --rapor  : Kontrolleri yapar ve ozet raporu dosyaya kaydeder"
-		echo " ./ag_tanilama_araci.sh --tui    : Terminal Arayuzu (whiptail) ile acar"
-		echo " ./ag_tanilama_araci.sh --gui    : Grafik Arayuz (Zenity/YAD) ile acar"
-		echo " ./ag_tanilama_araci.sh --yardim : Hangi komutun ne ise yaradigini anlatan bu mesaji gosterir"
+		echo " ./ag_tanilama_araci.sh --cli                : Komut Satirinda Calistirilir"
+		echo " ./ag_tanilama_araci.sh --rapor              : Kontrolleri yapar ve ozet raporu dosyaya kaydeder"
+		echo " ./ag_tanilama_araci.sh --cron-ekle [zaman]  : Otomatik rapor gorevini crontab'a ekler (varsayilan: \"0 * * * *\")"
+		echo " ./ag_tanilama_araci.sh --cron-durum         : Zamanlanmis rapor gorevinin durumunu gosterir"
+		echo " ./ag_tanilama_araci.sh --cron-kaldir        : Otomatik rapor gorevini crontab'dan kaldirir"
+		echo " ./ag_tanilama_araci.sh --tui                : Terminal Arayuzu (whiptail) ile acar"
+		echo " ./ag_tanilama_araci.sh --gui                : Grafik Arayuz (Zenity/YAD) ile acar"
+		echo " ./ag_tanilama_araci.sh --yardim             : Hangi komutun ne ise yaradigini anlatan bu mesaji gosterir"
 }
 
 case "$1" in
@@ -95,8 +118,23 @@ case "$1" in
 		head -n 16 "$rapor_dosyasi"
 		log_bilgi "RAPOR kipi tamamlandi."
 		;;
-	        --tui)
-		echo "TUI secildi."
+	    --cron-ekle)
+		if ! cron_ekle "$2"; then
+			exit 1
+		fi
+		;;
+	    --cron-durum)
+		cron_durum
+		;;
+	    --cron-kaldir)
+		if ! cron_kaldir; then
+			exit 1
+		fi
+		;;
+	    --tui)
+		if ! tui_baslat; then
+			exit 1
+		fi
 		;;
 	        --gui)
 	    	echo "GUI secildi"
