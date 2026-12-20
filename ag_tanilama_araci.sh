@@ -77,6 +77,7 @@ source "$GUI_MODULU_DOSYASI"
 yardim_mesaji(){
 		echo "Ag Tanilama Araci Kullanımı"
 		echo " ./ag_tanilama_araci.sh --cli                : Komut Satirinda Calistirilir"
+		echo " ./ag_tanilama_araci.sh --hedef <adres>      : Belirtilen tek bir hedef icin ping, DNS ve port testi yapar"
 		echo " ./ag_tanilama_araci.sh --rapor              : Kontrolleri yapar ve ozet raporu dosyaya kaydeder"
 		echo " ./ag_tanilama_araci.sh --cron-ekle [zaman]  : Otomatik rapor gorevini crontab'a ekler (varsayilan: \"0 * * * *\")"
 		echo " ./ag_tanilama_araci.sh --cron-durum         : Zamanlanmis rapor gorevinin durumunu gosterir"
@@ -111,6 +112,24 @@ case "$1" in
 		fi
 		
 		log_bilgi "CLI islemleri tamamlandi."
+		;;
+	    --hedef)
+		log_bilgi "Tekil hedef kontrolu baslatildi: ${2:-}"
+		if ! bagimlilik_kontrolu; then
+			exit 1
+		fi
+
+		if [[ -z "${2:-}" ]]; then
+			echo "Hata: --hedef parametresi icin bir IP veya alan adi belirtmelisiniz." >&2
+			echo "Ornek: ./ag_tanilama_araci.sh --hedef pardus.org.tr" >&2
+			exit 1
+		fi
+
+		if ! tek_hedef_kontrol "$2"; then
+			exit 1
+		fi
+
+		log_bilgi "Tekil hedef kontrolu tamamlandi: $2"
 		;;
 	    --rapor)
 		log_bilgi "Uygulama RAPOR kipinde baslatildi."

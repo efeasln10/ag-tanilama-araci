@@ -71,10 +71,66 @@ tui_cron_menusu() {
 	done
 }
 
+# shellcheck disable=SC2154
+tui_hedef_menusu() {
+	local secim
+	local yeni_hedef
+	local silinecek
+	local islem_sonucu
+	local menu_ogeleri=()
+	local hedef
+
+	while true; do
+		secim="$(whiptail --title "Hedef Listesi Yonetimi" \
+			--menu "Yapmak istediginiz islemi secin:" 15 65 4 \
+			"1" "Mevcut ayarlari ve hedefleri goruntule" \
+			"2" "Listeye yeni hedef ekle" \
+			"3" "Listeden hedef sil" \
+			"4" "Ana menuye don" \
+			3>&1 1>&2 2>&3)" || return 0
+
+		case "$secim" in
+			1)
+				islem_sonucu="$(ayar_ozeti_goster)"
+				tui_metin_goster "Mevcut Ayarlar ve Hedefler" "$islem_sonucu"
+				;;
+			2)
+				yeni_hedef="$(whiptail --title "Yeni Hedef Ekle" \
+					--inputbox "Eklenecek IP adresi veya alan adini girin (orn: pardus.org.tr):" 10 65 \
+					3>&1 1>&2 2>&3)" || continue
+				if islem_sonucu="$(hedef_ekle "$yeni_hedef" 2>&1)"; then
+					whiptail --title "Basarili" --msgbox "$islem_sonucu" 10 60
+				else
+					whiptail --title "Hata" --msgbox "$islem_sonucu" 10 65
+				fi
+				;;
+			3)
+				menu_ogeleri=()
+				for hedef in "${hedefler[@]}"; do
+					menu_ogeleri+=("$hedef" "Hedefi listeden kaldir")
+				done
+				silinecek="$(whiptail --title "Hedef Sil" \
+					--menu "Silmek istediginiz hedefi secin:" 16 65 6 \
+					"${menu_ogeleri[@]}" \
+					3>&1 1>&2 2>&3)" || continue
+				if islem_sonucu="$(hedef_sil "$silinecek" 2>&1)"; then
+					whiptail --title "Basarili" --msgbox "$islem_sonucu" 10 60
+				else
+					whiptail --title "Hata" --msgbox "$islem_sonucu" 10 65
+				fi
+				;;
+			4)
+				return 0
+				;;
+		esac
+	done
+}
+
 tui_baslat() {
 	local secim
 	local cikti
 	local rapor_dosyasi
+	local ozel_hedef
 
 	if ! command -v whiptail >/dev/null 2>&1; then
 		log_hata "TUI kipi icin whiptail bulunamadi."
@@ -92,13 +148,15 @@ tui_baslat() {
 
 	while true; do
 		secim="$(whiptail --title "Ag Tanilama Araci (TUI)" \
-			--menu "Bir islem secin:" 18 68 6 \
+			--menu "Bir islem secin:" 20 70 8 \
 			"1" "Yerel Ag Bilgileri (IP, Ag Gecidi, DNS)" \
 			"2" "Sunucu Kontrolleri (Ping, DNS, Port)" \
-			"3" "Dinlenen Portlar ve Programlar" \
-			"4" "Ozet Rapor Olustur ve Goruntule" \
-			"5" "Cron Zamanlama Yonetimi" \
-			"6" "Cikis" \
+			"3" "Ozel Hedef Test Et (Tekil Kontrol)" \
+			"4" "Dinlenen Portlar ve Programlar" \
+			"5" "Ozet Rapor Olustur ve Goruntule" \
+			"6" "Hedef Listesini Goruntule / Guncelle" \
+			"7" "Cron Zamanlama Yonetimi" \
+			"8" "Cikis" \
 			3>&1 1>&2 2>&3)" || break
 
 		case "$secim" in
@@ -112,10 +170,18 @@ tui_baslat() {
 				tui_metin_goster "Sunucu Kontrolleri" "$cikti"
 				;;
 			3)
+				ozel_hedef="$(whiptail --title "Ozel Hedef Test Et" \
+					--inputbox "Test edilecek IP veya alan adini girin (orn: pardus.org.tr):" 10 65 \
+					3>&1 1>&2 2>&3)" || continue
+				whiptail --title "Lutfen Bekleyin" --infobox "'$ozel_hedef' icin ping, DNS ve port kontrolleri yapiliyor..." 8 65
+				cikti="$(tek_hedef_kontrol "$ozel_hedef" 2>&1)"
+				tui_metin_goster "Tekil Hedef Sonucu: $ozel_hedef" "$cikti"
+				;;
+			4)
 				cikti="$(dinlenen_portlar 2>&1)"
 				tui_metin_goster "Dinlenen Portlar" "$cikti"
 				;;
-			4)
+			5)
 				whiptail --title "Lutfen Bekleyin" --infobox "Ag tanilama raporu hazirlaniyor..." 8 65
 				if rapor_dosyasi="$(rapor_olustur 2>&1)"; then
 					whiptail --title "Rapor Olusturuldu" --msgbox "Rapor kaydedildi:\n$rapor_dosyasi" 10 72
@@ -124,10 +190,13 @@ tui_baslat() {
 					whiptail --title "Hata" --msgbox "Rapor olusturulamadi:\n$rapor_dosyasi" 12 72
 				fi
 				;;
-			5)
+			6)
+				tui_hedef_menusu
+				;;
+			7)
 				tui_cron_menusu
 				;;
-			6)
+			8)
 				break
 				;;
 		esac

@@ -42,13 +42,26 @@ return 0
 ping_kontrolu() {
 	local hedef="$1"
 	local sure="${zaman_asimi:-2}"
+	local esik_ms="${ping_uyari_ms:-100}"
+	local ping_cikti
+	local gecikme_ms
+	local kalite
 
 	if [[ -z "$hedef" ]]; then
 		log_hata "Ping kontrolu icin hedef belirtilmedi."
 		return 1
 	fi
 
-	if ping -c 1 -W "$sure" "$hedef" >/dev/null 2>&1; then
+	if ping_cikti="$(LC_ALL=C ping -c 1 -W "$sure" "$hedef" 2>/dev/null)"; then
+		gecikme_ms="$(echo "$ping_cikti" | grep -oE 'time=[0-9]+(\.[0-9]+)?' | head -n 1 | cut -d'=' -f2)"
+		if [[ -n "$gecikme_ms" ]]; then
+			kalite="$(awk -v ms="$gecikme_ms" -v esik="$esik_ms" 'BEGIN {
+				if (ms + 0 > esik + 0) print "YAVAS";
+				else if (ms + 0 > (esik / 2)) print "ORTA";
+				else print "IYI";
+			}')"
+			echo "${gecikme_ms} ms - ${kalite}"
+		fi
 		return 0
 	fi
 
@@ -99,12 +112,72 @@ port_kontrolu() {
 }
 
 # shellcheck disable=SC2154
-sunucu_kontrolleri() {
-	local hedef
+tek_hedef_kontrol() {
+	local hedef="$1"
 	local port
+	local ping_detay
 	local dns_sonucu
 	local dns_durum
 	local port_sonuclari
+
+	if [[ -z "$hedef" ]]; then
+		log_hata "Kontrol edilecek hedef belirtilmedi."
+		return 1
+	fi
+
+	if [[ ! "$hedef" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+		log_hata "Gecersiz hedef formati: '$hedef'"
+		echo "Hata: Gecersiz hedef formati ('$hedef')." >&2
+		return 1
+	fi
+
+	echo "Hedef: $hedef"
+
+	if ping_detay="$(ping_kontrolu "$hedef")"; then
+		if [[ -n "$ping_detay" ]]; then
+			echo "  Ping : BASARILI ($ping_detay)"
+			log_bilgi "Ping basarili: $hedef ($ping_detay)"
+		else
+			echo "  Ping : BASARILI"
+			log_bilgi "Ping basarili: $hedef"
+		fi
+	else
+		echo "  Ping : BASARISIZ"
+		log_bilgi "Ping basarisiz: $hedef"
+	fi
+
+	dns_sonucu="$(dns_kontrolu "$hedef")"
+	dns_durum=$?
+
+	if [[ $dns_durum -eq 0 ]]; then
+		echo "  DNS  : BASARILI ($dns_sonucu)"
+		log_bilgi "DNS cozumleme basarili: $hedef -> $dns_sonucu"
+	elif [[ $dns_durum -eq 2 ]]; then
+		echo "  DNS  : $dns_sonucu"
+		log_bilgi "DNS kontrolu atlandi (IP adresi): $hedef"
+	else
+		echo "  DNS  : BASARISIZ"
+		log_bilgi "DNS cozumleme basarisiz: $hedef"
+	fi
+
+	port_sonuclari=""
+	for port in "${portlar[@]}"; do
+		if port_kontrolu "$hedef" "$port"; then
+			port_sonuclari+="${port}:ACIK "
+			log_bilgi "Port acik: $hedef:$port"
+		else
+			port_sonuclari+="${port}:KAPALI "
+			log_bilgi "Port kapali: $hedef:$port"
+		fi
+	done
+
+	echo "  Port : ${port_sonuclari:-Kontrol edilecek port yok}"
+	return 0
+}
+
+# shellcheck disable=SC2154
+sunucu_kontrolleri() {
+	local hedef
 
 	if [[ ${#hedefler[@]} -eq 0 ]]; then
 		log_hata "Kontrol edilecek hedef listesi bos."
@@ -116,42 +189,7 @@ sunucu_kontrolleri() {
 	echo "--- Sunucu Kontrolleri ---"
 
 	for hedef in "${hedefler[@]}"; do
-		echo "Hedef: $hedef"
-
-		if ping_kontrolu "$hedef"; then
-			echo "  Ping : BASARILI"
-			log_bilgi "Ping basarili: $hedef"
-		else
-			echo "  Ping : BASARISIZ"
-			log_bilgi "Ping basarisiz: $hedef"
-		fi
-
-		dns_sonucu="$(dns_kontrolu "$hedef")"
-		dns_durum=$?
-
-		if [[ $dns_durum -eq 0 ]]; then
-			echo "  DNS  : BASARILI ($dns_sonucu)"
-			log_bilgi "DNS cozumleme basarili: $hedef -> $dns_sonucu"
-		elif [[ $dns_durum -eq 2 ]]; then
-			echo "  DNS  : $dns_sonucu"
-			log_bilgi "DNS kontrolu atlandi (IP adresi): $hedef"
-		else
-			echo "  DNS  : BASARISIZ"
-			log_bilgi "DNS cozumleme basarisiz: $hedef"
-		fi
-
-		port_sonuclari=""
-		for port in "${portlar[@]}"; do
-			if port_kontrolu "$hedef" "$port"; then
-				port_sonuclari+="${port}:ACIK "
-				log_bilgi "Port acik: $hedef:$port"
-			else
-				port_sonuclari+="${port}:KAPALI "
-				log_bilgi "Port kapali: $hedef:$port"
-			fi
-		done
-
-		echo "  Port : ${port_sonuclari:-Kontrol edilecek port yok}"
+		tek_hedef_kontrol "$hedef"
 	done
 
 	log_bilgi "Sunucu kontrolleri tamamlandi."

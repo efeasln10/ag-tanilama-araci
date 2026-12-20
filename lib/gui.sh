@@ -119,12 +119,67 @@ gui_gecmis_raporlar() {
 	fi
 }
 
+# shellcheck disable=SC2154
+gui_hedef_menusu() {
+	local secim
+	local yeni_hedef
+	local silinecek
+	local islem_sonucu
+
+	while true; do
+		secim="$(zenity --list \
+			--title="Hedef Listesi Yonetimi" \
+			--text="Yapmak istediginiz islemi secin:" \
+			--width=520 --height=300 \
+			--column="No" --column="Islem" \
+			"1" "Mevcut ayarlari ve hedefleri goruntule" \
+			"2" "Listeye yeni hedef ekle" \
+			"3" "Listeden hedef sil" \
+			"4" "Ana menuye don" 2>/dev/null)" || return 0
+
+		case "$secim" in
+			1)
+				islem_sonucu="$(ayar_ozeti_goster)"
+				gui_metin_goster "Mevcut Ayarlar ve Hedefler" "$islem_sonucu"
+				;;
+			2)
+				yeni_hedef="$(zenity --entry \
+					--title="Yeni Hedef Ekle" \
+					--text="Eklenecek IP adresi veya alan adini girin (orn: pardus.org.tr):" \
+					--width=460 2>/dev/null)" || continue
+				if islem_sonucu="$(hedef_ekle "$yeni_hedef" 2>&1)"; then
+					zenity --info --title="Basarili" --text="$islem_sonucu" --width=420 2>/dev/null || true
+				else
+					zenity --error --title="Hata" --text="$islem_sonucu" --width=460 2>/dev/null || true
+				fi
+				;;
+			3)
+				silinecek="$(zenity --list \
+					--title="Hedef Sil" \
+					--text="Listeden silmek istediginiz hedefi secin:" \
+					--width=460 --height=320 \
+					--column="Hedef" \
+					"${hedefler[@]}" 2>/dev/null)" || continue
+				if islem_sonucu="$(hedef_sil "$silinecek" 2>&1)"; then
+					zenity --info --title="Basarili" --text="$islem_sonucu" --width=420 2>/dev/null || true
+				else
+					zenity --error --title="Hata" --text="$islem_sonucu" --width=460 2>/dev/null || true
+				fi
+				;;
+			4|"")
+				return 0
+				;;
+		esac
+	done
+}
+
 gui_baslat() {
 	local secim
 	local cikti
 	local gecici_cikti
 	local gecici_durum
 	local rapor_dosyasi
+	local ozel_hedef
 
 	if ! command -v zenity >/dev/null 2>&1; then
 		log_hata "GUI kipi icin zenity bulunamadi."
@@ -151,15 +206,17 @@ gui_baslat() {
 		secim="$(zenity --list \
 			--title="Ag Tanilama Araci (GUI)" \
 			--text="Yapmak istediginiz islemi secin:" \
-			--width=560 --height=380 \
+			--width=560 --height=430 \
 			--column="No" --column="Islem" \
 			"1" "Yerel Ag Bilgileri (IP, Ag Gecidi, DNS)" \
 			"2" "Sunucu Kontrolleri (Ping, DNS, Port)" \
-			"3" "Dinlenen Portlar ve Programlar" \
-			"4" "Ozet Rapor Olustur ve Goruntule" \
-			"5" "Kayitli Raporlari Incele" \
-			"6" "Cron Zamanlama Yonetimi" \
-			"7" "Cikis" 2>/dev/null)" || break
+			"3" "Ozel Hedef Test Et (Tekil Kontrol)" \
+			"4" "Dinlenen Portlar ve Programlar" \
+			"5" "Ozet Rapor Olustur ve Goruntule" \
+			"6" "Kayitli Raporlari Incele" \
+			"7" "Hedef Listesini Goruntule / Guncelle" \
+			"8" "Cron Zamanlama Yonetimi" \
+			"9" "Cikis" 2>/dev/null)" || break
 
 		case "$secim" in
 			1)
@@ -178,10 +235,25 @@ gui_baslat() {
 				rm -f "$gecici_cikti"
 				;;
 			3)
+				ozel_hedef="$(zenity --entry \
+					--title="Ozel Hedef Test Et" \
+					--text="Test edilecek IP veya alan adini girin (orn: pardus.org.tr):" \
+					--width=460 2>/dev/null)" || continue
+				gecici_cikti="$(mktemp)"
+				(
+					tek_hedef_kontrol "$ozel_hedef" > "$gecici_cikti" 2>&1
+				) | zenity --progress \
+					--title="Lutfen Bekleyin" \
+					--text="'$ozel_hedef' icin ping, DNS ve port kontrolleri yapiliyor..." \
+					--pulsate --auto-close --no-cancel --width=440 2>/dev/null || true
+				gui_dosya_goster "Tekil Hedef Sonucu: $ozel_hedef" "$gecici_cikti"
+				rm -f "$gecici_cikti"
+				;;
+			4)
 				cikti="$(dinlenen_portlar 2>&1)"
 				gui_metin_goster "Dinlenen Portlar" "$cikti"
 				;;
-			4)
+			5)
 				gecici_cikti="$(mktemp)"
 				gecici_durum="$(mktemp)"
 				(
@@ -208,13 +280,16 @@ gui_baslat() {
 				fi
 				rm -f "$gecici_cikti" "$gecici_durum"
 				;;
-			5)
+			6)
 				gui_gecmis_raporlar
 				;;
-			6)
+			7)
+				gui_hedef_menusu
+				;;
+			8)
 				gui_cron_menusu
 				;;
-			7|"")
+			9|"")
 				break
 				;;
 		esac
